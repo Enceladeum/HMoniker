@@ -22,7 +22,7 @@ public sealed class NameplateService : IDisposable
         foreach (var handler in handlers)
         {
             if (handler.PlayerCharacter is not { } pc) continue;
-            if (!plugin.TryGetActiveName(pc, out var name, out var hideFc, out var hideName)) continue;
+            if (!plugin.TryGetActiveName(pc, out var name, out var hideFc, out var hideName, out var hideTitle)) continue;
 
             // Hide name wins over any composed override: blank the plate name outright.
             if (hideName)
@@ -36,6 +36,11 @@ public sealed class NameplateService : IDisposable
             }
 
             if (hideFc) handler.FreeCompanyTag = string.Empty;
+
+            // Hide title: DisplayTitle is the game's own "show the title?" DrawFlags bit, so clearing it
+            // suppresses the title regardless of its text (stock, or a custom one set by Honorific). This is
+            // the title analogue of blanking Name / FreeCompanyTag above.
+            if (hideTitle) handler.DisplayTitle = false;
         }
     }
 

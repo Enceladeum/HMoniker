@@ -8,7 +8,7 @@ using Dalamud.Interface.Windowing;
 // Single-character editor. HMoniker only ever governs the character you are logged in as,
 // so the window shows exactly that character: five free-text slots
 // [Prefix][First][Middle][Last][Suffix] that wrap onto new lines as the window narrows,
-// then [Hide FC tag] and [Hide name]. Edits are staged in a draft and applied on Apply;
+// then [Hide FC tag], [Hide name] and [Hide title]. Edits are staged in a draft and applied on Apply;
 // Reset returns the slots to the real character name. To edit another character, log in to
 // it: its own file loads automatically.
 public sealed class ConfigWindow : Window
@@ -99,19 +99,30 @@ public sealed class ConfigWindow : Window
         Slot("##suffix", "Suffix", ref draft.Suffix, 68, false);
     }
 
-    // "Hide name" blanks the plate name entirely and wins over the slots above, so the
-    // preview reads "(hidden)" when it is on. Both toggles wrap the same way the slots do.
+    // "Hide name" blanks the plate name entirely and wins over the slots above, so the preview reads
+    // "(hidden)" when it is on. "Hide title" suppresses the title line independently (it is not part of the
+    // composed name, so it does not change the preview). The toggles wrap the same way the slots do.
     private void DrawTogglesWrapped()
     {
         var style = ImGui.GetStyle();
         var visX2 = ImGui.GetWindowPos().X + ImGui.GetWindowContentRegionMax().X;
 
-        ImGui.Checkbox("Hide FC tag", ref draft.HideFcTag);
+        // Place each toggle to the right of the previous one, dropping to a new line when it would run
+        // past the window's content edge - the same reflow the name slots use.
+        void Toggle(string label, ref bool val, bool first)
+        {
+            if (!first)
+            {
+                var w = ImGui.GetFrameHeight() + style.ItemInnerSpacing.X + ImGui.CalcTextSize(label).X;
+                var nextX2 = ImGui.GetItemRectMax().X + style.ItemSpacing.X + w;
+                if (nextX2 < visX2) ImGui.SameLine();
+            }
+            ImGui.Checkbox(label, ref val);
+        }
 
-        var nameW = ImGui.GetFrameHeight() + style.ItemInnerSpacing.X + ImGui.CalcTextSize("Hide name").X;
-        var nextX2 = ImGui.GetItemRectMax().X + style.ItemSpacing.X + nameW;
-        if (nextX2 < visX2) ImGui.SameLine();
-        ImGui.Checkbox("Hide name", ref draft.HideName);
+        Toggle("Hide FC tag", ref draft.HideFcTag, true);
+        Toggle("Hide name", ref draft.HideName, false);
+        Toggle("Hide title", ref draft.HideTitle, false);
     }
 
     private void ApplyDraft(MonikerCharacterConfig c)
@@ -133,6 +144,7 @@ public sealed class ConfigWindow : Window
         draft.Suffix = c.Suffix;
         draft.HideFcTag = c.HideFcTag;
         draft.HideName = c.HideName;
+        draft.HideTitle = c.HideTitle;
     }
 
     private void CommitDraft(MonikerCharacterConfig c)
@@ -144,6 +156,7 @@ public sealed class ConfigWindow : Window
         c.Suffix = draft.Suffix;
         c.HideFcTag = draft.HideFcTag;
         c.HideName = draft.HideName;
+        c.HideTitle = draft.HideTitle;
     }
 
     private void ResetDraftToRealName()
@@ -157,5 +170,6 @@ public sealed class ConfigWindow : Window
         draft.LastName = idx < 0 ? string.Empty : full[(idx + 1)..];
         draft.HideFcTag = false;
         draft.HideName = false;
+        draft.HideTitle = false;
     }
 }

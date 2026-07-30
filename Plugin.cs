@@ -145,11 +145,12 @@ public sealed class Plugin : IDalamudPlugin
     // IPC assignment (e.g. an HMS courier); the local player is governed solely by its own
     // per-character config and never by an incoming IPC assignment, so a courier cannot
     // stomp the host's own name (even through a reused object index).
-    public bool TryGetActiveName(IPlayerCharacter pc, out string name, out bool hideFcTag, out bool hideName)
+    public bool TryGetActiveName(IPlayerCharacter pc, out string name, out bool hideFcTag, out bool hideName, out bool hideTitle)
     {
         name = string.Empty;
         hideFcTag = false;
         hideName = false;
+        hideTitle = false;
 
         var local = Objects.LocalPlayer;
         var isLocal = local != null && pc.EntityId == local.EntityId;
@@ -161,6 +162,7 @@ public sealed class Plugin : IDalamudPlugin
                 name = data.Name ?? string.Empty;
                 hideFcTag = data.HideFcTag;
                 hideName = data.HideName;
+                hideTitle = data.HideTitle;
                 return true;
             }
             return false;
@@ -175,10 +177,11 @@ public sealed class Plugin : IDalamudPlugin
         name = current.Compose();
         hideFcTag = current.HideFcTag;
         hideName = current.HideName;
+        hideTitle = current.HideTitle;
 
         // Nothing customized (slots blank or still the real name, no hide flags) counts as
         // no override, so we neither rewrite the plate nor broadcast over IPC.
-        if (!hideFcTag && !hideName && (string.IsNullOrWhiteSpace(name) || name == realName))
+        if (!hideFcTag && !hideName && !hideTitle && (string.IsNullOrWhiteSpace(name) || name == realName))
             return false;
 
         return true;
@@ -239,6 +242,7 @@ public sealed class Plugin : IDalamudPlugin
         Suffix = c.Suffix,
         HideFcTag = c.HideFcTag,
         HideName = c.HideName,
+        HideTitle = c.HideTitle,
     };
 
     private static void RestoreInto(MonikerCharacterConfig target, MonikerCharacterConfig src)
@@ -250,6 +254,7 @@ public sealed class Plugin : IDalamudPlugin
         target.Suffix = src.Suffix;
         target.HideFcTag = src.HideFcTag;
         target.HideName = src.HideName;
+        target.HideTitle = src.HideTitle;
     }
 
     public void Dispose()
