@@ -8,9 +8,9 @@ using Dalamud.Interface.Windowing;
 // Single-character editor. HMoniker only ever governs the character you are logged in as,
 // so the window shows exactly that character: five free-text slots
 // [Prefix][First][Middle][Last][Suffix] that wrap onto new lines as the window narrows,
-// then [Hide FC tag], [Hide name], [Hide title] and [Hide status icon]. Edits are staged in a draft and
-// applied on Apply; Reset returns the slots to the real character name. To edit another character, log in
-// to it: its own file loads automatically.
+// then [Hide FC tag], [Hide name], [Hide title] and [Hide status icon]. The name slots are staged in a
+// draft and committed on Apply (Reset returns them to the real character name); the four hide toggles apply
+// the moment they are clicked. To edit another character, log in to it: its own file loads automatically.
 public sealed class ConfigWindow : Window
 {
     private readonly Plugin plugin;
@@ -54,11 +54,11 @@ public sealed class ConfigWindow : Window
         DrawSlotsWrapped();
 
         ImGui.Spacing();
-        DrawTogglesWrapped();
+        DrawTogglesWrapped(cfg);
 
         ImGui.Spacing();
         var composed = draft.Compose();
-        var preview = draft.HideName
+        var preview = cfg.HideName
             ? "(hidden)"
             : string.IsNullOrWhiteSpace(composed) ? "(unchanged)" : composed;
         ImGui.TextWrapped($"Preview:  {preview}");
@@ -69,6 +69,10 @@ public sealed class ConfigWindow : Window
         if (ImGui.Button("Reset"))
         {
             ResetDraftToRealName();
+            cfg.HideFcTag = false;
+            cfg.HideName = false;
+            cfg.HideTitle = false;
+            cfg.HideStatus = false;
             ApplyDraft(cfg);
         }
     }
@@ -102,15 +106,17 @@ public sealed class ConfigWindow : Window
     // "Hide name" blanks the plate name entirely and wins over the slots above, so the preview reads
     // "(hidden)" when it is on. "Hide title" suppresses the title line independently, and "Hide status icon"
     // strips the online-status icon (AFK / party / party-leader / RP / busy / mentor); neither is part of the
-    // composed name, so neither changes the preview. The toggles wrap the same way the slots do.
-    private void DrawTogglesWrapped()
+    // composed name, so neither changes the preview. The toggles wrap the same way the slots do, and each
+    // applies immediately when clicked - unlike the name slots, which wait for Apply.
+    private void DrawTogglesWrapped(MonikerCharacterConfig c)
     {
         var style = ImGui.GetStyle();
         var visX2 = ImGui.GetWindowPos().X + ImGui.GetWindowContentRegionMax().X;
 
         // Place each toggle to the right of the previous one, dropping to a new line when it would run
-        // past the window's content edge - the same reflow the name slots use.
-        void Toggle(string label, ref bool val, bool first)
+        // past the window's content edge - the same reflow the name slots use. Returns whether the checkbox
+        // changed this frame so the caller can persist the moment it does.
+        bool Toggle(string label, ref bool val, bool first)
         {
             if (!first)
             {
@@ -118,13 +124,23 @@ public sealed class ConfigWindow : Window
                 var nextX2 = ImGui.GetItemRectMax().X + style.ItemSpacing.X + w;
                 if (nextX2 < visX2) ImGui.SameLine();
             }
-            ImGui.Checkbox(label, ref val);
+            return ImGui.Checkbox(label, ref val);
         }
 
-        Toggle("Hide FC tag", ref draft.HideFcTag, true);
-        Toggle("Hide name", ref draft.HideName, false);
-        Toggle("Hide title", ref draft.HideTitle, false);
-        Toggle("Hide status icon", ref draft.HideStatus, false);
+        // The hide toggles write straight to the live config and take effect at once - no Apply needed (Apply
+        // commits only the name slots). |= never short-circuits, so every checkbox is still drawn each frame.
+        var changed = false;
+        changed |= Toggle("Hide FC tag", ref c.HideFcTag, true);
+        changed |= Toggle("Hide name", ref c.HideName, false);
+        changed |= Toggle("Hide title", ref c.HideTitle, false);
+        changed |= Toggle("Hide status icon", ref c.HideStatus, false);
+
+        if (changed)
+        {
+            plugin.SaveCurrentConfig();
+            plugin.Ipc?.ReportLocalChanged();
+            plugin.RequestNameplateRedraw();
+        }
     }
 
     private void ApplyDraft(MonikerCharacterConfig c)
@@ -135,6 +151,8 @@ public sealed class ConfigWindow : Window
         plugin.RequestNameplateRedraw();
     }
 
+    // Seeds only the five name slots; the hide toggles are edited live on the config, so they are read
+    // straight from it in DrawTogglesWrapped rather than mirrored into the draft.
     private void LoadDraft(MonikerCharacterConfig c)
     {
         draft.CharacterName = c.CharacterName;
@@ -144,12 +162,10 @@ public sealed class ConfigWindow : Window
         draft.MiddleName = c.MiddleName;
         draft.LastName = c.LastName;
         draft.Suffix = c.Suffix;
-        draft.HideFcTag = c.HideFcTag;
-        draft.HideName = c.HideName;
-        draft.HideTitle = c.HideTitle;
-        draft.HideStatus = c.HideStatus;
     }
 
+    // Commits only the five name slots; the hide toggles are applied live in DrawTogglesWrapped, so they
+    // are deliberately not touched here.
     private void CommitDraft(MonikerCharacterConfig c)
     {
         c.Prefix = draft.Prefix;
@@ -157,12 +173,10 @@ public sealed class ConfigWindow : Window
         c.MiddleName = draft.MiddleName;
         c.LastName = draft.LastName;
         c.Suffix = draft.Suffix;
-        c.HideFcTag = draft.HideFcTag;
-        c.HideName = draft.HideName;
-        c.HideTitle = draft.HideTitle;
-        c.HideStatus = draft.HideStatus;
     }
 
+    // Returns the five name slots to the logged-in character's real name. The hide toggles are cleared
+    // separately on the live config by the Reset button, since they no longer live in the draft.
     private void ResetDraftToRealName()
     {
         var full = draft.CharacterName;
@@ -172,9 +186,5 @@ public sealed class ConfigWindow : Window
         draft.Suffix = string.Empty;
         draft.FirstName = idx < 0 ? full : full[..idx];
         draft.LastName = idx < 0 ? string.Empty : full[(idx + 1)..];
-        draft.HideFcTag = false;
-        draft.HideName = false;
-        draft.HideTitle = false;
-        draft.HideStatus = false;
     }
 }

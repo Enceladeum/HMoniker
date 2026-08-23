@@ -42,12 +42,18 @@ public sealed class NameplateService : IDisposable
             // the title analogue of blanking Name / FreeCompanyTag above.
             if (hideTitle) handler.DisplayTitle = false;
 
-            // Hide status: the status prefix is the online-status BitmapFontIcon that rides in front of the
-            // name (AFK chair, party P / party-leader PL, RP, busy, mentor, etc.). RemoveStatusPrefix writes a
-            // sentinel the game's own prefix setters will not overwrite, so it survives the rest of the plate
-            // rebuild - the icon analogue of blanking Name / FreeCompanyTag above. HMS wants this so a synced
-            // monster's plate does not carry the host's own party-leader tag.
-            if (hideStatus) handler.RemoveStatusPrefix();
+            // Hide status: the online-status marker (AFK chair, party P / party-leader PL, RP, busy, mentor,
+            // etc.) renders as the nameplate's NAME ICON - the small AtkImageNode drawn to the left of the name
+            // (FFXIVClientStructs AddonNamePlate.NameIcon @0x28) - so the fix is NameIconId = -1, the game's own
+            // "no name icon" value. RemoveStatusPrefix only clears the separate BitmapFontIcon text-prefix path,
+            // which is why it alone did nothing here; we still call it to cover statuses the game routes through
+            // that glyph. This is the icon analogue of blanking Name / FreeCompanyTag above; HMS wants it so a
+            // synced monster's plate does not carry the host's own party-leader tag.
+            if (hideStatus)
+            {
+                handler.NameIconId = -1;
+                handler.RemoveStatusPrefix();
+            }
         }
     }
 
