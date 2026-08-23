@@ -22,7 +22,7 @@ public sealed class NameplateService : IDisposable
         foreach (var handler in handlers)
         {
             if (handler.PlayerCharacter is not { } pc) continue;
-            if (!plugin.TryGetActiveName(pc, out var name, out var hideFc, out var hideName, out var hideTitle)) continue;
+            if (!plugin.TryGetActiveName(pc, out var name, out var hideFc, out var hideName, out var hideTitle, out var hideStatus)) continue;
 
             // Hide name wins over any composed override: blank the plate name outright.
             if (hideName)
@@ -41,6 +41,13 @@ public sealed class NameplateService : IDisposable
             // suppresses the title regardless of its text (stock, or a custom one set by Honorific). This is
             // the title analogue of blanking Name / FreeCompanyTag above.
             if (hideTitle) handler.DisplayTitle = false;
+
+            // Hide status: the status prefix is the online-status BitmapFontIcon that rides in front of the
+            // name (AFK chair, party P / party-leader PL, RP, busy, mentor, etc.). RemoveStatusPrefix writes a
+            // sentinel the game's own prefix setters will not overwrite, so it survives the rest of the plate
+            // rebuild - the icon analogue of blanking Name / FreeCompanyTag above. HMS wants this so a synced
+            // monster's plate does not carry the host's own party-leader tag.
+            if (hideStatus) handler.RemoveStatusPrefix();
         }
     }
 

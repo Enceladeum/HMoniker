@@ -19,6 +19,7 @@ public class MonikerCharacterConfig
     public bool HideFcTag;
     public bool HideName;
     public bool HideTitle;
+    public bool HideStatus;
 
     // Assemble the nameplate name from the non-empty slots.
     public string Compose()

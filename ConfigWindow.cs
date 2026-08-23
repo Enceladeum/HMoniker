@@ -8,9 +8,9 @@ using Dalamud.Interface.Windowing;
 // Single-character editor. HMoniker only ever governs the character you are logged in as,
 // so the window shows exactly that character: five free-text slots
 // [Prefix][First][Middle][Last][Suffix] that wrap onto new lines as the window narrows,
-// then [Hide FC tag], [Hide name] and [Hide title]. Edits are staged in a draft and applied on Apply;
-// Reset returns the slots to the real character name. To edit another character, log in to
-// it: its own file loads automatically.
+// then [Hide FC tag], [Hide name], [Hide title] and [Hide status icon]. Edits are staged in a draft and
+// applied on Apply; Reset returns the slots to the real character name. To edit another character, log in
+// to it: its own file loads automatically.
 public sealed class ConfigWindow : Window
 {
     private readonly Plugin plugin;
@@ -100,8 +100,9 @@ public sealed class ConfigWindow : Window
     }
 
     // "Hide name" blanks the plate name entirely and wins over the slots above, so the preview reads
-    // "(hidden)" when it is on. "Hide title" suppresses the title line independently (it is not part of the
-    // composed name, so it does not change the preview). The toggles wrap the same way the slots do.
+    // "(hidden)" when it is on. "Hide title" suppresses the title line independently, and "Hide status icon"
+    // strips the online-status icon (AFK / party / party-leader / RP / busy / mentor); neither is part of the
+    // composed name, so neither changes the preview. The toggles wrap the same way the slots do.
     private void DrawTogglesWrapped()
     {
         var style = ImGui.GetStyle();
@@ -123,6 +124,7 @@ public sealed class ConfigWindow : Window
         Toggle("Hide FC tag", ref draft.HideFcTag, true);
         Toggle("Hide name", ref draft.HideName, false);
         Toggle("Hide title", ref draft.HideTitle, false);
+        Toggle("Hide status icon", ref draft.HideStatus, false);
     }
 
     private void ApplyDraft(MonikerCharacterConfig c)
@@ -145,6 +147,7 @@ public sealed class ConfigWindow : Window
         draft.HideFcTag = c.HideFcTag;
         draft.HideName = c.HideName;
         draft.HideTitle = c.HideTitle;
+        draft.HideStatus = c.HideStatus;
     }
 
     private void CommitDraft(MonikerCharacterConfig c)
@@ -157,6 +160,7 @@ public sealed class ConfigWindow : Window
         c.HideFcTag = draft.HideFcTag;
         c.HideName = draft.HideName;
         c.HideTitle = draft.HideTitle;
+        c.HideStatus = draft.HideStatus;
     }
 
     private void ResetDraftToRealName()
@@ -171,5 +175,6 @@ public sealed class ConfigWindow : Window
         draft.HideFcTag = false;
         draft.HideName = false;
         draft.HideTitle = false;
+        draft.HideStatus = false;
     }
 }

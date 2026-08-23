@@ -7,14 +7,15 @@ using Dalamud.Plugin;
 using Dalamud.Plugin.Ipc;
 using Newtonsoft.Json;
 
-// Carried over IPC: the composed name string + FC-tag flag + hide-name flag + hide-title flag. A courier
-// (HMS relay) computes a peer's name and applies it via SetCharacterName; the receiver renders. HideName
-// (IPC 2.2) and HideTitle (IPC 2.3) are additive fields: older peers that deserialize this JSON simply
-// ignore them, and JSON from an older sender leaves them false. So a peer who hides their own name or
-// title has it blanked for everyone running a build new enough to read it.
+// Carried over IPC: the composed name string + FC-tag flag + hide-name flag + hide-title flag + hide-status
+// flag. A courier (HMS relay) computes a peer's name and applies it via SetCharacterName; the receiver
+// renders. HideName (IPC 2.2), HideTitle (IPC 2.3) and HideStatus (IPC 2.4) are additive fields: older peers
+// that deserialize this JSON simply ignore them, and JSON from an older sender leaves them false. So a peer
+// who hides their own name, title or status icon has it blanked for everyone running a build new enough to
+// read it.
 //
 // COURIER NOTE: a courier that decomposes this payload into its own fields (rather than forwarding the
-// JSON verbatim) must carry HideTitle through as well, or the flag is silently dropped in transit. HMS's
+// JSON verbatim) must carry every flag through as well, or the flag is silently dropped in transit. HMS's
 // MonikerService is exactly such a courier - it keeps a mirror of this class and must stay a superset.
 public class NameData
 {
@@ -22,12 +23,13 @@ public class NameData
     public bool HideFcTag;
     public bool HideName;
     public bool HideTitle;
+    public bool HideStatus;
 }
 
 public class IpcProvider : IDisposable
 {
     public const uint MajorVersion = 2;
-    public const uint MinorVersion = 3;
+    public const uint MinorVersion = 4;
 
     // Wire name kept as "Moniker" on purpose: it is the cross-plugin IPC contract
     // HMapSync already calls. Renaming it to match the plugin would silently break that
@@ -133,9 +135,9 @@ public class IpcProvider : IDisposable
     {
         var local = plugin.Objects.LocalPlayer;
         if (local == null) return string.Empty;
-        if (!plugin.TryGetActiveName(local, out var name, out var hideFc, out var hideName, out var hideTitle)) return string.Empty;
-        if (string.IsNullOrWhiteSpace(name) && !hideFc && !hideName && !hideTitle) return string.Empty;
-        return JsonConvert.SerializeObject(new NameData { Name = name, HideFcTag = hideFc, HideName = hideName, HideTitle = hideTitle });
+        if (!plugin.TryGetActiveName(local, out var name, out var hideFc, out var hideName, out var hideTitle, out var hideStatus)) return string.Empty;
+        if (string.IsNullOrWhiteSpace(name) && !hideFc && !hideName && !hideTitle && !hideStatus) return string.Empty;
+        return JsonConvert.SerializeObject(new NameData { Name = name, HideFcTag = hideFc, HideName = hideName, HideTitle = hideTitle, HideStatus = hideStatus });
     }
 
     private string lastReported = string.Empty;
